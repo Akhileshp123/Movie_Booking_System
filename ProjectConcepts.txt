@@ -1,0 +1,84 @@
+Project Concepts and Foundations Used in Movie Ticket Booking System
+
+1. Object-Oriented Programming (OOP)
+   - Classes: Movie, Theater, Show, Booking, BookingService, FileService, UpiPaymentService, CardPaymentService, EmailNotificationService, BookingException, BaseEntity, Program
+   - Objects: Instances are created using constructors like new Movie(...), new Booking(...), new Show(...)
+   - Inheritance: Movie, Theater, Show, and Booking inherit from BaseEntity
+   - Abstraction: Interfaces hide implementation details for services
+   - Polymorphism: Multiple payment service implementations (UpiPaymentService, CardPaymentService) share IPaymentService
+   - Encapsulation: Use of properties with getters/setters for class state management
+
+2. Design Principles
+   - Single Responsibility: Each class has one focused purpose
+   - Loose Coupling: BookingService depends on interfaces for payment and notification, not concrete classes
+   - Dependency Injection: BookingService receives services through its constructor
+
+3. Exception Handling
+   - try/catch/finally blocks in Program.Main
+   - Custom exception type BookingException for booking validation errors
+
+4. Separation of Concerns
+   - Booking logic in BookingService
+   - Payment processing in payment service classes
+   - Notification sending in notification service classes
+   - File persistence in FileService
+
+5. Namespaces and Project Organization
+   - Code organized into namespaces and folders: Models, Services, Interfaces, Exceptions
+
+6. File I/O and Persistence
+   - FileService saves booking records to a text file
+   - Booking history is stored in Bookings/booking.txt
+
+7. Constructors and Initialization
+   - Entities are initialized through constructors with required parameters
+
+8. User Authentication
+   - Registration: Users can create an account with a username, password, email, phone number, and initial payment balances
+   - Login: Users can sign in with stored credentials before booking
+   - Password storage uses a SHA-256 hash to keep stored password values more secure
+   - User accounts are persisted in Users/users.txt with email, phone, UPI balance, and card balance
+   - Users can top up UPI or card balance before booking
+
+9. Movie Selection
+   - Available movies are loaded from Movies/movie.txt
+   - Each entry includes id, title, language, duration, and ticket price
+   - The user chooses a movie by ID from the displayed list
+
+10. Theater and Show Selection
+   - Available theaters are loaded from Theaters/theater.txt
+   - Showtimes are generated using ShowTimes/showtime.txt and movie duration
+   - The selected movie is matched to theaters that show that movie
+   - The user chooses a theater for the selected movie
+   - Showtimes are generated for that theater with a minimum 10-minute gap between shows
+   - Booking amount is calculated as ticket count × selected movie ticket price
+
+11. Project Flow
+   - Application start: Program.Main begins execution and prints "Program Started"
+   - Authentication menu: The user chooses Register, Login, or Exit
+   - Register path: Username and password are entered, then saved in a user file
+   - Login path: Username and password are checked against stored users
+   - Movie selection: Available movies are listed from file and the user selects one
+   - Theater selection: Theaters that show the selected movie are listed
+   - Showtime generation: The system generates sequential showtimes based on the theater start time, movie duration, and a 10-minute gap
+   - Showtime selection: The user chooses one of the generated showtimes
+   - Seat category selection: The user selects a seat category (Recliner, Exclusive, Classic)
+   - Seat structure display: The system displays the seat layout for each category
+   - Ticket quantity: The user enters how many tickets to book, limited by theater-specific max seats
+   - Booking creation: A Movie, Theater, Show, and Booking object are created with seat category information
+   - Service setup: BookingService is created with payment, notification, and file service dependencies
+   - Booking process: BookingService.BookTicket validates data, processes payment, sends notification, and saves booking history
+   - History display: FileService reads Bookings/booking.txt and prints all saved bookings
+   - Error handling: Booking errors are caught as BookingException; other exceptions are caught generically
+
+12. What happens in this project
+   - A user registers or logs in before booking a ticket
+   - The system displays available movies from the movie file
+   - The user selects a movie and then selects a theater playing that movie
+   - The system generates a set of showtimes for that theater using the movie duration and a 10-minute gap
+   - The user selects a showtime and a seat category, then enters the desired ticket quantity
+   - The system computes the total booking amount using category pricing and saves booking details
+   - Payment and notification behavior are handled separately
+   - Booking history is stored and displayed from a text file
+
+This document summarizes the main programming concepts, design foundations, and user flow in the project. It is updated whenever the project gains new features.

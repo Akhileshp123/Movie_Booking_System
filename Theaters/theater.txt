@@ -1,0 +1,5 @@
+1|PSX|Hyderabad
+2|Prasad|Hyderabad
+3|PVR|Bangalore
+4|INOX|Mumbai
+5|Cinepolis|Delhi

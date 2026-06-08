@@ -1,0 +1,5 @@
+1|OG|Telugu|180|150
+2|Bahubali|Telugu|170|200
+3|Avatar|English|162|250
+4|Dangal|Hindi|161|180
+5|Interstellar|English|169|220
