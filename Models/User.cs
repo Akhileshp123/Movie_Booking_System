@@ -9,9 +9,11 @@ public class User : BaseEntity
     public decimal UpiBalance { get; set; } = 0m;
     public decimal CardBalance { get; set; } = 0m;
     public decimal WalletBalance { get; set; } = 0m;
+    public string WalletPinHash { get; set; } = string.Empty;
+    public bool HasWalletPin => !string.IsNullOrWhiteSpace(WalletPinHash);
     public DateTime RegisteredAt { get; set; }
 
-    public User(int id, string username, string passwordHash, string email, string phoneNumber, decimal upiBalance, decimal cardBalance, decimal walletBalance, DateTime registeredAt)
+    public User(int id, string username, string passwordHash, string email, string phoneNumber, decimal upiBalance, decimal cardBalance, decimal walletBalance, string walletPinHash, DateTime registeredAt)
     {
         Id = id;
         Username = username;
@@ -21,6 +23,7 @@ public class User : BaseEntity
         UpiBalance = upiBalance;
         CardBalance = cardBalance;
         WalletBalance = walletBalance;
+        WalletPinHash = walletPinHash;
         RegisteredAt = registeredAt;
     }
 }

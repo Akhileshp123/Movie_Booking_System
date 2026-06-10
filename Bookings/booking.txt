@@ -1,3 +1,2 @@
-Customer : P Akhilesh | Movie : Interstellar | Theater : PVR | Show Time : 08-06-2026 11.59.00 AM | Seat Category : Recliner | Seats : R1 | Tickets : 1 | Amount : 400
-Customer : P Akhilesh | Movie : OG | Theater : PSX | Show Time : 08-06-2026 6.00.00 AM | Seat Category : Recliner | Seats : R5 | Tickets : 1 | Amount : 400
-Customer : P Akhilesh | Movie : Bahubali | Theater : PVR | Show Time : 2026-06-08T09:00:00.0000000+05:30 | Seat Category : Exclusive | Seats : E1,E2,E3 | Tickets : 3 | Amount : 750
+Customer : P Akhilesh | Movie : Bahubali | Theater : PSX | Show Time : 2026-06-08T15:00:00.0000000+05:30 | Duration : 170 | Seat Category : Exclusive | Seats : E10,E9 | Tickets : 2 | Amount : 500
+Customer : P Akhilesh | Movie : Bahubali | Theater : PSX | Show Time : 2026-06-10T12:00:00.0000000+05:30 | Duration : 170 | Seat Category : Exclusive | Seats : E1,E2,E3 | Tickets : 3 | Amount : 750

@@ -157,7 +157,18 @@ public class Program
         decimal upiBalance = GetDecimalInput("Enter initial UPI balance (or 0): ");
         decimal cardBalance = GetDecimalInput("Enter initial card balance (or 0): ");
 
-        if (!userService.RegisterUser(username, password, email, phoneNumber, upiBalance, cardBalance))
+        Console.Write("Create a 4-digit wallet PIN: ");
+        string walletPin = ReadPin();
+        Console.Write("Confirm wallet PIN: ");
+        string confirmWalletPin = ReadPin();
+
+        if (walletPin != confirmWalletPin)
+        {
+            Console.WriteLine("Wallet PINs do not match.");
+            return null;
+        }
+
+        if (!userService.RegisterUser(username, password, email, phoneNumber, upiBalance, cardBalance, walletPin))
         {
             Console.WriteLine("Registration failed. Please try again.");
             return null;
@@ -282,27 +293,33 @@ public class Program
             Console.WriteLine($"  In-App Wallet: ₹{currentUser.WalletBalance}");
             Console.WriteLine($"  UPI Balance: ₹{currentUser.UpiBalance}");
             Console.WriteLine($"  Card Balance: ₹{currentUser.CardBalance}");
-            Console.WriteLine("\n1. Add money to wallet from UPI");
-            Console.WriteLine("2. Add money to wallet from Card");
-            Console.WriteLine("3. Return to main menu");
+            Console.WriteLine($"  Wallet PIN: {(currentUser.HasWalletPin ? "Set" : "Not Set")}");
+            Console.WriteLine("\n1. Create or reset wallet PIN");
+            Console.WriteLine("2. Add money to wallet from UPI");
+            Console.WriteLine("3. Add money to wallet from Card");
+            Console.WriteLine("4. Return to main menu");
             Console.Write("Choice: ");
             string? choice = Console.ReadLine();
 
             if (choice == "1")
             {
-                TransferToWallet(userService, currentUser, "UPI");
+                CreateWalletPinForUser(userService, currentUser);
             }
             else if (choice == "2")
             {
-                TransferToWallet(userService, currentUser, "Card");
+                TransferToWallet(userService, currentUser, "UPI");
             }
             else if (choice == "3")
+            {
+                TransferToWallet(userService, currentUser, "Card");
+            }
+            else if (choice == "4")
             {
                 return;
             }
             else
             {
-                Console.WriteLine("Invalid selection. Please choose 1, 2, or 3.");
+                Console.WriteLine("Invalid selection. Please choose 1, 2, 3, or 4.");
             }
         }
     }
@@ -406,6 +423,63 @@ public class Program
         return true;
     }
 
+    private static void CreateWalletPinForUser(IUserService userService, User currentUser)
+    {
+        Console.WriteLine(currentUser.HasWalletPin ? "\nReset your wallet PIN." : "\nCreate a new wallet PIN.");
+        Console.Write("Enter new 4-digit wallet PIN: ");
+        string walletPin = ReadPin();
+        Console.Write("Confirm wallet PIN: ");
+        string confirmWalletPin = ReadPin();
+
+        if (walletPin != confirmWalletPin)
+        {
+            Console.WriteLine("Wallet PINs do not match.");
+            return;
+        }
+
+        if (userService.SetWalletPin(currentUser.Username, walletPin))
+        {
+            currentUser.WalletPinHash = userService.GetUser(currentUser.Username)?.WalletPinHash ?? currentUser.WalletPinHash;
+            Console.WriteLine("Wallet PIN saved successfully.");
+        }
+        else
+        {
+            Console.WriteLine("Unable to save wallet PIN. Please try again.");
+        }
+    }
+
+    private static string ReadPin()
+    {
+        while (true)
+        {
+            string pin = ReadPassword();
+            if (pin.Length == 4 && pin.All(char.IsDigit))
+            {
+                return pin;
+            }
+
+            Console.WriteLine("PIN must be exactly 4 digits. Please try again.");
+            Console.Write("Enter PIN: ");
+        }
+    }
+
+    private static bool VerifyWalletPin(IUserService userService, User currentUser)
+    {
+        const int maxAttempts = 3;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            Console.Write("Enter wallet PIN: ");
+            string pin = ReadPin();
+            if (userService.VerifyWalletPin(currentUser.Username, pin))
+            {
+                return true;
+            }
+            Console.WriteLine($"Invalid PIN. {maxAttempts - attempt} attempt(s) remaining.");
+        }
+
+        return false;
+    }
+
     private static void DisplayMainMenu()
     {
         Console.WriteLine("\nMAIN MENU");
@@ -468,13 +542,49 @@ public class Program
         int ticketCount = selectedSeats.Count;
         decimal amount = GetSeatPriceForCategory(selectedCategory.Value) * ticketCount;
 
-        if (!EnsureWalletHasAmount(userService, currentUser, amount))
+        string? paymentMethod = SelectPaymentMethod(userService, currentUser, amount);
+        if (paymentMethod is null)
         {
-            Console.WriteLine("Booking canceled due to insufficient wallet funds.");
+            Console.WriteLine("Payment canceled. Returning to main menu.");
             return;
         }
 
-        currentUser.WalletBalance -= amount;
+        if (string.IsNullOrWhiteSpace(currentUser.Username))
+        {
+            throw new BookingException("Invalid Customer");
+        }
+
+        if (selectedMovie is null)
+        {
+            throw new BookingException("Invalid Movie");
+        }
+
+        if (selectedShowTime is null)
+        {
+            throw new BookingException("Invalid Show");
+        }
+
+        if (selectedSeats is null || ticketCount <= 0)
+        {
+            throw new BookingException("Invalid Ticket Count");
+        }
+
+        if (paymentMethod == "Wallet" && currentUser.WalletBalance < amount)
+        {
+            throw new BookingException("Insufficient Balance");
+        }
+
+        if (paymentMethod == "UPI" && currentUser.UpiBalance < amount)
+        {
+            throw new BookingException("Insufficient Balance");
+        }
+
+        if (paymentMethod == "Card" && currentUser.CardBalance < amount)
+        {
+            throw new BookingException("Insufficient Balance");
+        }
+
+        DeductBalance(currentUser, paymentMethod, amount);
         userService.SaveUsers();
 
         seatService.ReserveSeats(selectedTheater, selectedCategory.Value, selectedMovie, selectedShowTime.Value, selectedSeats);
@@ -482,27 +592,54 @@ public class Program
         Show selectedShow = new Show(1, selectedMovie, selectedTheater, selectedShowTime.Value);
         Booking booking = new Booking(101, currentUser.Username, selectedShow, selectedCategory.Value.ToString(), selectedSeats, amount);
 
-        IPaymentService paymentService = new WalletPaymentService();
+        IPaymentService paymentService = paymentMethod == "Card" ? new CardPaymentService() : paymentMethod == "UPI" ? new UpiPaymentService() : new WalletPaymentService();
         INotificationService notificationService = new EmailNotificationService();
         BookingService bookingService = new BookingService(paymentService, notificationService, fileService);
 
         bookingService.BookTicket(booking);
     }
 
-    private static string? SelectPaymentMethod(User currentUser, decimal amount)
+    private static string? SelectPaymentMethod(IUserService userService, User currentUser, decimal amount)
     {
         while (true)
         {
             Console.WriteLine($"\nBooking amount: ₹{amount}");
-            Console.WriteLine($"Available balances: UPI ₹{currentUser.UpiBalance}, Card ₹{currentUser.CardBalance}");
+            Console.WriteLine($"Wallet: ₹{currentUser.WalletBalance} | UPI: ₹{currentUser.UpiBalance} | Card: ₹{currentUser.CardBalance}");
             Console.WriteLine("Select payment method:");
-            Console.WriteLine("1. UPI");
-            Console.WriteLine("2. Card");
-            Console.WriteLine("3. Cancel booking");
+            Console.WriteLine("1. Wallet");
+            Console.WriteLine("2. UPI");
+            Console.WriteLine("3. Card");
+            Console.WriteLine("4. Check balances");
+            Console.WriteLine("5. Cancel booking");
             Console.Write("Choice: ");
             string? choice = Console.ReadLine();
 
             if (choice == "1")
+            {
+                if (!currentUser.HasWalletPin)
+                {
+                    Console.WriteLine("No wallet PIN set. Please create one from the wallet menu before using wallet payment.");
+                    return null;
+                }
+
+                if (currentUser.WalletBalance >= amount)
+                {
+                    if (VerifyWalletPin(userService, currentUser))
+                    {
+                        return "Wallet";
+                    }
+
+                    Console.WriteLine("Wallet payment denied. Invalid PIN.");
+                    continue;
+                }
+
+                Console.WriteLine("Insufficient wallet balance.");
+                if (AskYesNo("Would you like to top up your wallet now? (y/n): "))
+                {
+                    ManageWalletBalance(userService, currentUser);
+                }
+            }
+            else if (choice == "2")
             {
                 if (currentUser.UpiBalance >= amount)
                 {
@@ -510,15 +647,13 @@ public class Program
                 }
 
                 Console.WriteLine("Insufficient UPI balance.");
-                if (AskYesNo("Would you like to add UPI balance? (y/n): "))
+                if (AskYesNo("Would you like to add money to UPI? (y/n): "))
                 {
                     decimal topUp = GetDecimalInput("Enter amount to add to UPI balance: ");
                     currentUser.UpiBalance += topUp;
-                    Console.WriteLine($"UPI balance updated. New balance: ₹{currentUser.UpiBalance}");
-                    continue;
                 }
             }
-            else if (choice == "2")
+            else if (choice == "3")
             {
                 if (currentUser.CardBalance >= amount)
                 {
@@ -526,15 +661,17 @@ public class Program
                 }
 
                 Console.WriteLine("Insufficient card balance.");
-                if (AskYesNo("Would you like to add card balance? (y/n): "))
+                if (AskYesNo("Would you like to add money to Card? (y/n): "))
                 {
                     decimal topUp = GetDecimalInput("Enter amount to add to Card balance: ");
                     currentUser.CardBalance += topUp;
-                    Console.WriteLine($"Card balance updated. New balance: ₹{currentUser.CardBalance}");
-                    continue;
                 }
             }
-            else if (choice == "3")
+            else if (choice == "4")
+            {
+                Console.WriteLine($"\nCurrent balances: Wallet ₹{currentUser.WalletBalance}, UPI ₹{currentUser.UpiBalance}, Card ₹{currentUser.CardBalance}");
+            }
+            else if (choice == "5")
             {
                 return null;
             }
@@ -575,6 +712,11 @@ public class Program
         {
             currentUser.CardBalance -= amount;
             Console.WriteLine($"₹{amount} deducted from Card balance. Remaining Card balance: ₹{currentUser.CardBalance}");
+        }
+        else if (paymentMethod == "Wallet")
+        {
+            currentUser.WalletBalance -= amount;
+            Console.WriteLine($"₹{amount} deducted from Wallet balance. Remaining Wallet balance: ₹{currentUser.WalletBalance}");
         }
     }
 

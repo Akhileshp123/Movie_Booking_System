@@ -17,9 +17,9 @@ public class UserService : IUserService
         LoadUsers();
     }
 
-    public bool RegisterUser(string username, string password, string email, string phoneNumber, decimal upiBalance, decimal cardBalance)
+    public bool RegisterUser(string username, string password, string email, string phoneNumber, decimal upiBalance, decimal cardBalance, string walletPin)
     {
-        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(walletPin))
         {
             return false;
         }
@@ -32,8 +32,9 @@ public class UserService : IUserService
         }
 
         string passwordHash = ComputeHash(password);
+        string walletPinHash = ComputeHash(walletPin);
         int newId = _users.Any() ? _users.Max(u => u.Id) + 1 : 1;
-        var user = new User(newId, username, passwordHash, email.Trim(), phoneNumber.Trim(), upiBalance, cardBalance, 0m, DateTime.UtcNow);
+        var user = new User(newId, username, passwordHash, email.Trim(), phoneNumber.Trim(), upiBalance, cardBalance, 0m, walletPinHash, DateTime.UtcNow);
 
         _users.Add(user);
         SaveUsers();
@@ -55,6 +56,35 @@ public class UserService : IUserService
     public bool UserExists(string username)
         => _users.Any(u => u.Username.Equals(username.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    public bool SetWalletPin(string username, string walletPin)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(walletPin))
+        {
+            return false;
+        }
+
+        var user = GetUser(username);
+        if (user is null)
+        {
+            return false;
+        }
+
+        user.WalletPinHash = ComputeHash(walletPin);
+        SaveUsers();
+        return true;
+    }
+
+    public bool VerifyWalletPin(string username, string walletPin)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(walletPin))
+        {
+            return false;
+        }
+
+        var user = GetUser(username);
+        return user is not null && VerifyHash(walletPin, user.WalletPinHash);
+    }
+
     public User? GetUser(string username)
     {
         if (string.IsNullOrWhiteSpace(username))
@@ -67,7 +97,7 @@ public class UserService : IUserService
 
     public void SaveUsers()
     {
-        File.WriteAllLines(_userFilePath, _users.Select(u => $"{u.Id}|{u.Username}|{u.PasswordHash}|{u.Email}|{u.PhoneNumber}|{u.UpiBalance}|{u.CardBalance}|{u.WalletBalance}|{u.RegisteredAt:O}"));
+        File.WriteAllLines(_userFilePath, _users.Select(u => $"{u.Id}|{u.Username}|{u.PasswordHash}|{u.Email}|{u.PhoneNumber}|{u.UpiBalance}|{u.CardBalance}|{u.WalletBalance}|{u.WalletPinHash}|{u.RegisteredAt:O}"));
     }
 
     private void LoadUsers()
@@ -93,18 +123,15 @@ public class UserService : IUserService
             if (!int.TryParse(parts[0], out int id) ||
                 !decimal.TryParse(parts[5], out decimal upiBalance) ||
                 !decimal.TryParse(parts[6], out decimal cardBalance) ||
+                !decimal.TryParse(parts[7], out decimal walletBalance) ||
                 !DateTime.TryParse(parts[^1], out DateTime registeredAt))
             {
                 continue;
             }
 
-            decimal walletBalance = 0m;
-            if (parts.Length >= 9)
-            {
-                decimal.TryParse(parts[7], out walletBalance);
-            }
+            string walletPinHash = parts.Length >= 9 ? parts[8] : string.Empty;
 
-            _users.Add(new User(id, parts[1], parts[2], parts[3], parts[4], upiBalance, cardBalance, walletBalance, registeredAt));
+            _users.Add(new User(id, parts[1], parts[2], parts[3], parts[4], upiBalance, cardBalance, walletBalance, walletPinHash, registeredAt));
         }
     }
 

@@ -20,9 +20,34 @@ public class BookingService
 
     public void BookTicket(Booking booking)
     {
-        if (booking.TicketCount <= 0)
+        if (booking is null)
         {
-            throw new BookingException("Ticket Must Be Greater Than Zero");
+            throw new BookingException("Invalid booking request");
+        }
+
+        if (string.IsNullOrWhiteSpace(booking.CustomerName))
+        {
+            throw new BookingException("Invalid Customer");
+        }
+
+        if (booking.Show is null || booking.Show.Theater is null)
+        {
+            throw new BookingException("Invalid Show");
+        }
+
+        if (booking.Show.Movie is null || string.IsNullOrWhiteSpace(booking.Show.Movie.Title))
+        {
+            throw new BookingException("Invalid Movie");
+        }
+
+        if (booking.Show.ShowTime == default)
+        {
+            throw new BookingException("Invalid Show");
+        }
+
+        if (booking.SelectedSeats is null || booking.TicketCount <= 0 || booking.SelectedSeats.Count != booking.TicketCount)
+        {
+            throw new BookingException("Invalid Ticket Count");
         }
 
         if (booking.Amount <= 0)
@@ -49,8 +74,8 @@ public class BookingService
 
         Console.WriteLine("\nBooking Completed Successfully");
 
-
     }
+
 
 
 }
